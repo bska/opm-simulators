@@ -939,7 +939,9 @@ namespace Opm {
                     std::to_string(ijk[1]) + ", " +
                     std::to_string(ijk[2]) + ")";
             }
-            scaledEpsInfo_[c].extractScaled(eclState, epsGridProperties, c);
+
+            scaledEpsInfo_[c].extractScaled(eclState, epsGridProperties, c,
+                                            /* is_num_aqu_cell = */ false);
 
             // SGU <= 1.0 - SWL
             if (scaledEpsInfo_[c].Sgu > (1.0 - scaledEpsInfo_[c].Swl + tolerance)) {

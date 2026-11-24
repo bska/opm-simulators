@@ -29,6 +29,9 @@
 #include <opm/simulators/utils/satfunc/SatfuncCheckPointInterface.hpp>
 #include <opm/simulators/utils/satfunc/UnscaledSatfuncCheckPoint.hpp>
 
+#include <cstddef>
+#include <vector>
+
 template <typename Scalar>
 void
 Opm::Satfunc::PhaseChecks::ScaledSatfuncCheckPoint<Scalar>::
@@ -37,8 +40,15 @@ populateCheckPoint(const int                        cellIdx,
 {
     this->unscaled_.populateCheckPoint(cellIdx, endPoints);
 
+    // We ignore the possibility of numerical aquifers here and
+    // therefore pass "false" as the numerical aquifer cell flag.
+    //
+    // These checks don't apply to the vertical scaling of
+    // capillary pressure which is the case that needs to
+    // know about the location of numerical aquifers.
     endPoints.extractScaled(*this->eclipseState_,
-                            *this->epsGridProps_, cellIdx);
+                            *this->epsGridProps_, cellIdx,
+                            /* is_numaq_cell = */ false);
 }
 
 // ===========================================================================

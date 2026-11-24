@@ -1050,6 +1050,46 @@ CollectDataOnIORank(const Grid& grid, const EquilGrid* equilGrid,
     }
 }
 
+/// Special purpose operation for INIT-style arrays.
+template <class Grid, class EquilGrid, class GridView>
+void CollectDataOnIORank<Grid,EquilGrid,GridView>::
+collect(const data::Solution& localCellData)
+{
+    this->globalCellData_ = {};
+    this->globalBlockData_.clear();
+    this->globalLgrBlockData_.clear();
+    this->globalWellData_.clear();
+    this->globalWBPData_.values.clear();
+    this->globalGroupAndNetworkData_.clear();
+    this->globalAquiferData_.clear();
+    this->globalWellTestState_.clear();
+    this->globalInterRegFlows_.clear();
+    this->globalFlowsn_ = {};
+    this->globalFloresn_ = {};
+
+    // index maps only have to be build when reordering is needed
+    if (! (this->needsReordering || this->isParallel())) {
+        return;
+    }
+
+    // this also linearises the local buffers on ioRank
+    auto packUnpackCellData = PackUnPackCellData {
+        localCellData,
+        this->globalCellData_,
+        this->localIndexMap_,
+        this->indexMaps_,
+        this->numCells(),
+        this->isIORank()
+    };
+
+    if (! this->isParallel()) {
+        // no need to collect anything.
+        return;
+    }
+
+    this->toIORankComm_.exchange(packUnpackCellData);
+}
+
 template <class Grid, class EquilGrid, class GridView>
 void CollectDataOnIORank<Grid,EquilGrid,GridView>::
 collect(const data::Solution&                                localCellData,

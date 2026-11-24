@@ -94,6 +94,7 @@ public:
     const EclipseIO& eclIO() const;
 
     void writeInit();
+    void writeInit(const data::Solution& localCellData);
 
     void setTransmissibilities(const TransmissibilityType* globalTrans)
     {
