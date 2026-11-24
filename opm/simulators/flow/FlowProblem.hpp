@@ -37,7 +37,11 @@
 #include <opm/common/utility/TimeService.hpp>
 
 #include <opm/input/eclipse/EclipseState/EclipseState.hpp>
+#include <opm/input/eclipse/EclipseState/Aquifer/AquiferConfig.hpp>
+#include <opm/input/eclipse/EclipseState/Aquifer/NumericalAquifer/NumericalAquifers.hpp>
+
 #include <opm/input/eclipse/Schedule/Schedule.hpp>
+
 #include <opm/input/eclipse/Units/Units.hpp>
 
 #include <opm/material/common/ConditionalStorage.hpp>
@@ -1714,13 +1718,39 @@ protected:
 
         ////////////////////////////////
         // fluid-matrix interactions (saturation functions; relperm/capillary pressure)
-        materialLawManager_ = std::make_shared<EclMaterialLawManager>();
-        materialLawManager_->initFromState(eclState);
-        materialLawManager_->setSwatinitScaleUpAtConnate
+        this->materialLawManager_ = std::make_shared<EclMaterialLawManager>();
+        this->materialLawManager_->initFromState(eclState);
+        this->materialLawManager_->setSwatinitScaleUpAtConnate
             (Parameters::Get<Parameters::SwatinitPcScaleUpAtConnate>());
-        materialLawManager_->initParamsForElements(eclState, this->model().numGridDof(),
-                                                   this-> template fieldPropIntTypeOnLeafAssigner_<int>(),
-                                                   this-> lookupIdxOnLevelZeroAssigner_());
+
+        const auto numAquiferCells = [&vanguard, &aquCfg = eclState.aquifer()]()
+            -> std::vector<unsigned>
+        {
+            auto numAqCells = std::vector<unsigned> {};
+
+            const auto cartNumAquCells = aquCfg.hasNumericalAquifer()
+                ? aquCfg.numericalAquifers().allAquiferCellIds()
+                : std::vector<std::size_t> {};
+
+            for (const auto& cartCellIdx : cartNumAquCells) {
+                const auto i = vanguard.compressedIndex(cartCellIdx);
+                if (i < 0) { continue; }
+
+                numAqCells.push_back(static_cast<unsigned>(i));
+            }
+
+            std::ranges::sort(numAqCells);
+
+            return numAqCells;
+        }();
+
+        this->materialLawManager_->initParamsForElements
+            (eclState,
+             this->model().numGridDof(),
+             this->template fieldPropIntTypeOnLeafAssigner_<int>(),
+             this->lookupIdxOnLevelZeroAssigner_(),
+             numAquiferCells);
+
         ////////////////////////////////
     }
 
