@@ -75,6 +75,15 @@ public:
                         const Dune::CartesianIndexMapper<EquilGrid>* equilCartMapper,
                         const std::set<std::string>& fipRegionsInterregFlow = {});
 
+    /// Special purpose operation for INIT-style property arrays.
+    ///
+    /// Typical examples include the per-cell maximum capillary pressure
+    /// arrays I?PC[GW] which could include effects of SWATINIT or J-functions.
+    ///
+    /// \param[in] localCellData This rank's local cell data contributions.  The
+    /// local cell data will be published as the globalCellData() on the I/O rank.
+    void collect(const data::Solution& localCellData);
+
     // gather solution to rank 0 for EclipseWriter
     void collect(const data::Solution&                                localCellData,
                  const std::map<std::pair<std::string, int>, double>& localBlockData,

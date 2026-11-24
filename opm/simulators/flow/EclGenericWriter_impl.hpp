@@ -294,16 +294,64 @@ writeInit()
             const auto nncCollection = Opm::NNCCollection::fromLGROutputContainers(this->outputNnc_,
                                                                                    this->outputNncGlobalLocal_,
                                                                                    this->outputAmalgamatedNnc_);
-            eclIO_->writeInitial(*this->outputTrans_,
-                                 integerVectors,
+            eclIO_->writeInitial(std::move(*this->outputTrans_),
+                                 std::move(integerVectors),
                                  nncCollection);
         } else {
-            eclIO_->writeInitial(*this->outputTrans_,
-                                 integerVectors,
+            eclIO_->writeInitial(std::move(*this->outputTrans_),
+                                 std::move(integerVectors),
                                  this->outputNnc_.front());
         }
+
         this->outputTrans_.reset();
     }
+
+    this->gatheredLgrTrans_.reset();
+}
+
+template <class Grid, class EquilGrid, class GridView, class ElementMapper, class Scalar>
+void EclGenericWriter<Grid,EquilGrid,GridView,ElementMapper,Scalar>::
+writeInit(const data::Solution& localCellData)
+{
+    this->collectOnIORank_.collect(localCellData);
+
+    if (this->collectOnIORank_.isIORank()) {
+        auto integerVectors = std::map<std::string, std::vector<int>>{};
+
+        // globalRanks() is empty when the I/O-rank cell collection is not set up
+        // (parallel runs with LGRs). Passing it on would write a zero-length
+        // MPI_RANK, which the per-LGR INIT sections then index by father cell.
+        if (this->collectOnIORank_.isParallel() && !this->collectOnIORank_.globalRanks().empty()) {
+            integerVectors.emplace("MPI_RANK", this->collectOnIORank_.globalRanks());
+        }
+
+        if (const auto& lgrs = this->eclState_.getLgrs(); lgrs.size() > 0) {
+            const auto nncCollection = NNCCollection::fromLGROutputContainers
+                (this->outputNnc_, this->outputNncGlobalLocal_, this->outputAmalgamatedNnc_);
+
+            this->eclIO_->writeInitial(std::move(*this->outputTrans_),
+                                       std::move(integerVectors), nncCollection);
+        }
+        else {
+            auto initArrays = (this->collectOnIORank_.isParallel() ||
+                               this->collectOnIORank_.doesNeedReordering())
+                 ? this->collectOnIORank_.globalCellData()
+                 : localCellData;
+
+            // Slightly annoying.  Data::Solution doesn't have a way of splicing
+            // another Solution into it, so we have to manually insert the entries
+            // from outputTrans_ into initArrays.
+            for (const auto& [name, values] : this->outputTrans_->front()) {
+                initArrays.insert(name, values.dim, values.data<double>(), values.target);
+            }
+
+            this->eclIO_->writeInitial
+                (std::move(initArrays), std::move(integerVectors), this->outputNnc_.front());
+        }
+
+        this->outputTrans_.reset();
+    }
+
     this->gatheredLgrTrans_.reset();
 }
 
